@@ -32,6 +32,7 @@ public sealed class CompatibilityContractTests
         var expected = baseline.RootElement.EnumerateArray().Select(element => element.GetRawText()).ToArray();
         // Explicit additions are reviewed here; the original route/security fixture remains immutable.
         var additions = new[] {
+            new RouteEntry("POST", "api/v1/admin/custom-builder/draft", true, false, [AppPolicies.ManageCatalog], [], [], null, null),
             new RouteEntry("PUT", "api/v1/admin/customers/{id}/status", true, false, [AppPolicies.AdminAccess, AppPolicies.ManageCustomerAccess], [], [], null, null),
             new RouteEntry("GET", "api/v1/admin/reviews/{id:int}/history", true, false, [AppPolicies.ManageReviews], [], [], null, null),
             new RouteEntry("GET", "api/v1/admin/settings/catalogue", true, false, [AppPolicies.ManageSettings], [], [], null, null)

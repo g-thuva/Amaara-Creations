@@ -7,9 +7,11 @@ namespace be.Api.Controllers;
 public class ContentController(CmsQueries service) : ControllerBase
 {
     [HttpGet("pages/{slug}")]
-    public async Task<ActionResult<CmsPageResponse>> GetPublishedPage(string slug)
+    public async Task<ActionResult<CmsPageResponse>> GetPublishedPage(string slug, [FromQuery] bool optional = false)
     {
-        return Ok(await service.GetPublishedPage(slug));
+        var page = await service.GetPublishedPage(slug, optional);
+        if (page == null) Response.Headers.CacheControl = "no-store";
+        return page == null ? NoContent() : Ok(page);
     }
 
     [HttpGet("settings")]

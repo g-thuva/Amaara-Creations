@@ -19,7 +19,7 @@ test('public routes, empty states, direct links and mobile keyboard navigation',
   expect(failures).toEqual([]);
 });
 test('CMS hero carousel exposes named controls and honours reduced motion', async ({ page }) => {
-  await page.route('**/api/v1/content/pages/home', async route => route.fulfill({
+  await page.route('**/api/v1/content/pages/home?*', async route => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({

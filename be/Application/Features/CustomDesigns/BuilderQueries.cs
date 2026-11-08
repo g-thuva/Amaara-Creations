@@ -19,10 +19,12 @@ public class BuilderQueries
         _checkoutOptions = checkoutOptions;
     }
 
-    public async Task<CustomBuilderConfigurationDto> GetConfiguration(CancellationToken cancellationToken)
+    public async Task<CustomBuilderConfigurationDto?> GetConfiguration(CancellationToken cancellationToken, bool optional = false)
     {
         var configuration = await ActiveConfiguration().AsNoTracking().FirstOrDefaultAsync(cancellationToken);
-        return configuration == null ? throw new CommerceException("CUSTOM_DESIGNS_REQUEST_INVALID", "Custom builder is not configured", StatusCodes.Status503ServiceUnavailable) : configuration.ToDto(false);
+        if (configuration == null && !optional)
+            throw new CommerceException("CUSTOM_DESIGNS_REQUEST_INVALID", "Custom builder is not configured", StatusCodes.Status503ServiceUnavailable);
+        return configuration?.ToDto(false);
     }
 
     public async Task<CustomQuoteResponse> Quote(CustomQuoteRequest request, CancellationToken cancellationToken)

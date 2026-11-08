@@ -6,6 +6,9 @@ using be.Application.Abstractions.Persistence;
 using be.Application.Abstractions.Identity;
 using be.Application.Common;
 using be.Domain.Common;
+using be.Application.Features.Checkout;
+using Microsoft.Extensions.Options;
+using System.Data;
 
 namespace be.Application.Features.CustomDesigns;
 public class BuilderConfigurationService
@@ -13,12 +16,14 @@ public class BuilderConfigurationService
     private readonly IApplicationDbContext _context;
     private readonly CustomStickerPricingService _pricing;
     private readonly IAuditService _audit;
-    public BuilderConfigurationService(IApplicationDbContext context, CustomStickerPricingService pricing, IAuditService audit, IRequestActor actor)
+    private readonly IOptions<CheckoutOptions> _checkoutOptions;
+    public BuilderConfigurationService(IApplicationDbContext context, CustomStickerPricingService pricing, IAuditService audit, IRequestActor actor, IOptions<CheckoutOptions> checkoutOptions)
     {
         _context = context;
         _pricing = pricing;
         _audit = audit;
         _actor = actor;
+        _checkoutOptions = checkoutOptions;
     }
 
     public async Task<object?> Get(CancellationToken cancellationToken)
@@ -29,10 +34,27 @@ public class BuilderConfigurationService
             .ToListAsync(cancellationToken);
         return new
         {
+            currency = _checkoutOptions.Value.Currency,
             draft = versions.FirstOrDefault(version => version.Status == BuilderVersionStatus.Draft)?.ToDto(true),
             published = versions.FirstOrDefault(version => version.Status == BuilderVersionStatus.Published)?.ToDto(true),
             versions = versions.Select(version => version.ToDto(true))
         };
+    }
+
+    public async Task<CustomBuilderConfigurationDto> CreateDraft(UpdateBuilderConfigurationRequest request, CancellationToken cancellationToken)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        if (await _context.CustomBuilderConfigurationVersions.AnyAsync(version => version.Status == BuilderVersionStatus.Draft, cancellationToken))
+            throw new CommerceException("CUSTOM_DESIGNS_CONFLICT", "A draft already exists. Reload the configuration to edit it.", 409);
+        var nextVersion = (await _context.CustomBuilderConfigurationVersions.MaxAsync(version => (int?)version.VersionNumber, cancellationToken) ?? 0) + 1;
+        var draft = new CustomBuilderConfigurationVersion { VersionNumber = nextVersion, Status = BuilderVersionStatus.Draft, CreatedAt = DateTime.UtcNow };
+        Apply(draft, request);
+        Validate(draft);
+        _context.CustomBuilderConfigurationVersions.Add(draft);
+        await _context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        await _audit.RecordAsync("CustomBuilderDraftCreated", nameof(CustomBuilderConfigurationVersion), draft.Id.ToString(), null, new { draft.VersionNumber }, _actor.Audit, cancellationToken);
+        return draft.ToDto(true);
     }
 
     public async Task<CustomBuilderConfigurationDto> UpdateDraft(int id, UpdateBuilderConfigurationRequest request, CancellationToken cancellationToken)
@@ -56,10 +78,7 @@ public class BuilderConfigurationService
         }
 
         Apply(draft, request);
-        var errors = _pricing.ValidateConfiguration(draft).ToList();
-        errors.AddRange(ValidateOptions(draft.Options));
-        if (errors.Count > 0)
-            throw new RequestValidationException(new Dictionary<string, string[]> { ["configuration"] = errors.ToArray() });
+        Validate(draft);
         try
         {
             await _context.SaveChangesAsync(cancellationToken);
@@ -98,9 +117,7 @@ public class BuilderConfigurationService
             throw new CommerceException("CUSTOM_DESIGNS_NOT_FOUND", "Resource not found.", 404);
         if (draft.Status != BuilderVersionStatus.Draft)
             throw new CommerceException("CUSTOM_DESIGNS_CONFLICT", "Only a draft can be published", 409);
-        var errors = _pricing.ValidateConfiguration(draft).Concat(ValidateOptions(draft.Options)).ToArray();
-        if (errors.Length > 0)
-            throw new RequestValidationException(new Dictionary<string, string[]> { ["configuration"] = errors });
+        Validate(draft);
         await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
         var current = await _context.CustomBuilderConfigurationVersions.FirstOrDefaultAsync(version => version.Status == BuilderVersionStatus.Published, cancellationToken);
         if (current != null)
@@ -141,9 +158,18 @@ public class BuilderConfigurationService
         draft.ProofRequired = request.ProofRequired;
         draft.InternalNotes = request.InternalNotes?.Trim();
         draft.UpdatedAt = DateTime.UtcNow;
-        _context.CustomBuilderOptions.RemoveRange(draft.Options);
+        if (draft.Id != 0) _context.CustomBuilderOptions.RemoveRange(draft.Options);
         draft.Options = request.Options.Select(option => new CustomBuilderOption { ConfigurationVersionId = draft.Id, Group = Enum.TryParse<BuilderOptionGroup>(option.Group, true, out var group) ? group : (BuilderOptionGroup)(-1), Code = option.Code.Trim().ToLowerInvariant(), Label = option.Label.Trim(), UnitPriceAdjustment = option.UnitPriceAdjustment ?? 0, IsActive = option.IsActive, SortOrder = option.SortOrder })
             .ToList();
+    }
+
+    private void Validate(CustomBuilderConfigurationVersion draft)
+    {
+        var errors = _pricing.ValidateConfiguration(draft).Concat(ValidateOptions(draft.Options)).ToList();
+        if (draft.Currency != _checkoutOptions.Value.Currency)
+            errors.Add($"Builder currency must match the store currency ({_checkoutOptions.Value.Currency}).");
+        if (errors.Count > 0)
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["configuration"] = errors.ToArray() });
     }
 
     private static IEnumerable<string> ValidateOptions(IEnumerable<CustomBuilderOption> options)

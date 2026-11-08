@@ -5,6 +5,7 @@ import { PageHeader } from '@/shared/components/ui/PageHeader.jsx';
 import { Price } from '@/shared/components/ui/Price.jsx';
 import { ErrorState } from '@/shared/components/feedback/ErrorState.jsx';
 import { Skeleton } from '@/shared/components/feedback/Skeleton.jsx';
+import { EmptyState } from '@/shared/components/feedback/EmptyState.jsx';
 import { artworkError } from '@/features/custom-design/artworkActions.js';
 import { useCustomBuilder } from '@/features/custom-design/hooks/useCustomBuilder.js';
 import BuilderControls from '@/features/custom-design/components/BuilderControls.jsx';
@@ -16,6 +17,13 @@ export default function CustomBuilderPage() {
   const { loading, error, config, design, quote, busy, addToCart } = builder;
   if (loading) return <div className="s-container s-page"><Skeleton count={3} /></div>;
   if (error && !config) return <div className="s-container s-page"><ErrorState error={error} retry={builder.reload} /></div>;
+  if (!config) return <div className="s-container s-page">
+    <PageHeader eyebrow="Custom sticker builder" title="Custom stickers are currently unavailable" />
+    <EmptyState title="Please check back soon" to="/products" label="Explore the shop">
+      <p>You can browse the shop or contact us for help with a custom order.</p>
+      <Button variant="secondary" onClick={builder.reload}>Check availability</Button>
+    </EmptyState>
+  </div>;
 
   return (
     <div className="s-container s-page s-custom-page">

@@ -81,6 +81,7 @@ export function useCustomBuilder(id) {
         if (!active || !artworkActions.isCurrent(request)) return;
         loadedDesignId.current = saved?.id ?? null;
         setConfig(configuration); setDesign(saved);
+        if (!configuration) return;
         const restored = readBuilderDraft(undefined, draftKey);
         const conflict = Boolean(saved && restored && restored.baseUpdatedAt !== saved.updatedAt);
         setDraftConflict(conflict ? restored : null);
@@ -106,14 +107,14 @@ export function useCustomBuilder(id) {
   const { quote, quoteError } = useBuilderQuote(config, form, loading);
 
   useEffect(() => {
-    if (loading || draftConflict) return undefined;
+    if (loading || !config || draftConflict) return undefined;
     setDraftStatus('Saving draft on this device…');
     const timer = window.setTimeout(() => {
       const saved = saveBuilderDraft({ ...form, baseUpdatedAt: design?.updatedAt }, undefined, draftKey);
       setDraftStatus(saved ? 'Draft saved for this browser session. Artwork is saved separately to your account.' : 'Device storage is unavailable. Save to your account to keep this design.');
     }, 600);
     return () => window.clearTimeout(timer);
-  }, [form, loading, draftKey, draftConflict, design?.updatedAt]);
+  }, [form, loading, config, draftKey, draftConflict, design?.updatedAt]);
 
   useEffect(() => {
     if (!design?.assets?.length) return undefined;

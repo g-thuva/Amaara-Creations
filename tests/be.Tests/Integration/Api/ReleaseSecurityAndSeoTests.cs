@@ -20,6 +20,7 @@ public sealed class ReleaseSecurityAndSeoTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.True(response.Headers.CacheControl!.NoStore);
         Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+        Assert.Equal("camera=(), microphone=(), geolocation=()", Assert.Single(response.Headers.GetValues("Permissions-Policy")));
         Assert.Equal("release-test-correlation", Assert.Single(response.Headers.GetValues("X-Correlation-ID")));
         var error = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("release-test-correlation", error.GetProperty("correlationId").GetString());

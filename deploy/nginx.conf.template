@@ -24,6 +24,8 @@ server {
     gzip_min_length 1024;
     gzip_types text/css application/javascript application/json image/svg+xml;
     include {{SECURITY_HEADERS_FILE}};
+    # The proxy owns this header for both HTML and API responses.
+    proxy_hide_header Permissions-Policy;
 
     location /api/ {
         proxy_pass {{API_LOOPBACK_ORIGIN}};

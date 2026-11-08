@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { builderConfigurationApi } from "@/features/admin/features/builder-configuration/builderConfigurationApi.js";
 import { customerError } from '@/shared/api/apiError.ts';
-import { numberFields } from "@/features/admin/features/builder-configuration/builderForm.js";
+import { initialBuilderDraft, numberFields } from "@/features/admin/features/builder-configuration/builderForm.js";
 export function useBuilderConfiguration() {
   const [data, setData] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -14,7 +14,7 @@ export function useBuilderConfiguration() {
     try {
       const value = await builderConfigurationApi.getConfig();
       setData(value);
-      setDraft(structuredClone(value.draft));
+      setDraft(initialBuilderDraft(value));
     } catch (requestError) {
       setError(customerError(requestError));
     }
@@ -22,18 +22,18 @@ export function useBuilderConfiguration() {
   useEffect(() => {
     load();
   }, []);
-  const dirty = Boolean(draft && data?.draft && JSON.stringify(draft) !== JSON.stringify(data.draft));
+  const dirty = Boolean(draft && data && JSON.stringify(draft) !== JSON.stringify(initialBuilderDraft(data)));
   useEffect(() => {
     if (!dirty) return undefined;
     const protect = event => { event.preventDefault(); event.returnValue = ''; };
     window.addEventListener('beforeunload', protect);
     return () => window.removeEventListener('beforeunload', protect);
   }, [dirty]);
-  const discard = () => { setDraft(structuredClone(data.draft)); setError(''); setNotice('Draft changes discarded.'); };
+  const discard = () => { setDraft(initialBuilderDraft(data)); setTestQuote(null); setError(''); setNotice('Draft changes discarded.'); };
   const change = (field, value) =>
     setDraft((current) => ({
       ...current,
-      [field]: numberFields.includes(field) ? Number(value) : value,
+      [field]: numberFields.includes(field) && value !== '' ? Number(value) : value,
     }));
   const changeOption = (index, field, value) =>
     setDraft((current) => ({
@@ -53,13 +53,18 @@ export function useBuilderConfiguration() {
   const save = async () => {
     setPending(true);
     setError("");
+    setNotice('');
     try {
-      const updated = await builderConfigurationApi.updateDraft(
-        draft.id,
-        draft,
-      );
+      if (numberFields.some(field => draft[field] === '' || !Number.isFinite(Number(draft[field])))) {
+        setError('Enter all limits and pricing values before saving.');
+        return;
+      }
+      const updated = await (draft.id
+        ? builderConfigurationApi.updateDraft(draft.id, draft)
+        : builderConfigurationApi.createDraft(draft));
       setDraft(updated);
-      setData(current => ({ ...current, draft: structuredClone(updated) }));
+      setTestQuote(null);
+      setData(current => ({ ...current, draft: structuredClone(updated), versions: [updated, ...current.versions.filter(version => version.id !== updated.id)] }));
       setNotice("Draft saved.");
     } catch (requestError) {
       setError(customerError(requestError));

@@ -104,6 +104,8 @@ deploy/                inactive production configuration templates
 
 ## Release and deployment
 
+For deployed CMS `404`, builder configuration `503` and permissions-policy warnings, see [deployment console error repairs](docs/runbooks/deployment-console-errors.md).
+
 Application engineering, genuine merchant/provider acceptance and production cutover are separate gates. Zahls remains TEST-only and disabled without valid configuration; historical Datatrans/LKR records remain readable. Missing production credentials, approved business policies or an identified hosting/domain target do not become successful launch evidence.
 
 Use [the release record](docs/release/engineering-record.md) for verified local rehearsals and external blockers, and [the cutover runbook](docs/runbooks/release-cutover.md) for exact configuration, migration, backup/restore, smoke and rollback procedures. GitHub Pages is a historical static preview described in [its runbook](docs/runbooks/static-preview.md); its existing automation targets `main` and does not deploy the backend.

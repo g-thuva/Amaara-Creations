@@ -21,6 +21,13 @@ public class AdminCustomBuilderController(BuilderConfigurationService service) :
         return Ok(await service.UpdateDraft(id, request, cancellationToken));
     }
 
+    [HttpPost("draft")]
+    public async Task<ActionResult<CustomBuilderConfigurationDto>> CreateDraft([FromBody] UpdateBuilderConfigurationRequest request, CancellationToken cancellationToken)
+    {
+        var draft = await service.CreateDraft(request, cancellationToken);
+        return Created($"/api/v1/admin/custom-builder/draft/{draft.Id}", draft);
+    }
+
     [HttpPost("draft/{id:int}/quote")]
     public async Task<ActionResult<CustomQuoteResponse>> TestQuote(int id, [FromBody] CustomQuoteRequest request, CancellationToken cancellationToken)
     {

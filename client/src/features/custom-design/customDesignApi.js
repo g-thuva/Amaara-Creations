@@ -1,7 +1,10 @@
 import api from '@/shared/api/httpClient.js';
 
 export const customDesignApi = {
-  getConfig: async (signal) => (await api.get('/custom-builder/config', { signal })).data,
+  getConfig: async (signal) => {
+    const response = await api.get('/custom-builder/config', { signal, params: { optional: true } });
+    return response.status === 204 ? null : response.data;
+  },
   quote: async (payload, signal) => (await api.post('/custom-builder/quote', payload, { signal })).data,
   listDesigns: async (params = {}) => (await api.get('/custom-designs', { params })).data,
   getDesign: async (id, signal) => (await api.get(`/custom-designs/${id}`, { signal })).data,

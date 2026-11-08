@@ -8,9 +8,11 @@ namespace be.Api.Controllers;
 public class CustomBuilderController(BuilderQueries service) : ControllerBase
 {
     [HttpGet("config")]
-    public async Task<ActionResult<CustomBuilderConfigurationDto>> GetConfiguration(CancellationToken cancellationToken)
+    public async Task<ActionResult<CustomBuilderConfigurationDto>> GetConfiguration(CancellationToken cancellationToken, [FromQuery] bool optional = false)
     {
-        return Ok(await service.GetConfiguration(cancellationToken));
+        var configuration = await service.GetConfiguration(cancellationToken, optional);
+        if (configuration == null) Response.Headers.CacheControl = "no-store";
+        return configuration == null ? NoContent() : Ok(configuration);
     }
 
     [HttpPost("quote")]

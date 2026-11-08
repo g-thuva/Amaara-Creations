@@ -11,11 +11,12 @@ public class CmsQueries
         _context = context;
     }
 
-    public async Task<CmsPageResponse> GetPublishedPage(string slug)
+    public async Task<CmsPageResponse?> GetPublishedPage(string slug, bool optional = false)
     {
         var page = await _context.CmsPages.AsNoTracking().Include(p => p.Sections).FirstOrDefaultAsync(p => p.Slug == slug && p.IsPublished);
         if (page == null)
         {
+            if (optional) return null;
             throw new CommerceException("CMS_NOT_FOUND", "Resource not found.", 404);
         }
 

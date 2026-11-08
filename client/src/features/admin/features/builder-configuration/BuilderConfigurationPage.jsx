@@ -21,7 +21,7 @@ export default function BuilderConfigurationPage() {
           <div>
             <h1>Custom builder configuration</h1>
             <p>
-              Draft version {draft.versionNumber}; published version{" "}
+              {draft.id ? `Draft version ${draft.versionNumber}` : 'New configuration'}; published version{" "}
               {data?.published?.versionNumber || "none"}.
             </p>
           </div>
@@ -29,7 +29,7 @@ export default function BuilderConfigurationPage() {
             {config.dirty && <ConfirmAction onConfirm={config.discard} pending={pending} title="Discard draft changes" detail="Restore the last saved draft? Your unsaved changes will be lost."><button className="btn btn-outline-primary" disabled={pending}>Discard changes</button></ConfirmAction>}
             <button
               className="btn btn-outline-primary"
-              disabled={pending}
+              disabled={pending || !draft.id || config.dirty}
               onClick={test}
             >
               Test quote
@@ -43,13 +43,15 @@ export default function BuilderConfigurationPage() {
             </button>
             <ConfirmAction onConfirm={publish} pending={pending} title="Publish builder configuration" detail="Publish the current builder configuration? Customer quotes will use the published version." destructive={false}><button
               className="btn btn-success"
-              disabled={pending}
+              disabled={pending || !draft.id || config.dirty}
             >
               Publish
             </button></ConfirmAction>
           </div>
         </div>
       </div>
+      {!draft.id && <p className="admin-helper">Enter your production limits, approved prices and customer options, then save the draft. Publish it when it is ready to make custom stickers available.</p>}
+      {config.dirty && draft.id && <p className="admin-helper">Save changes before testing or publishing.</p>}
       {error && (
         <p className="out-of-stock-alert" role="alert">
           {error}
