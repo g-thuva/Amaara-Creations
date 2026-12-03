@@ -54,7 +54,7 @@ run('dotnet', ['tool', 'restore']);
 run('dotnet', ['ef', 'migrations', 'has-pending-model-changes', '--project', 'be', '--configuration', 'Release']);
 run('dotnet', ['ef', 'migrations', 'script', '--idempotent', '--project', 'be', '--configuration', 'Release', '--output', join(output, 'migrations.sql')]);
 const sqlPath = join(output, 'migrations.sql');
-writeFileSync(sqlPath, 'SET ANSI_NULLS ON;\nSET QUOTED_IDENTIFIER ON;\nGO\n' + readFileSync(sqlPath, 'utf8'));
+writeFileSync(sqlPath, 'SET ANSI_NULLS ON;\nSET QUOTED_IDENTIFIER ON;\nGO\n' + readFileSync(sqlPath, 'utf8').replace(/^\uFEFF/, ''));
 function files(directory, prefix = '') {
   return readdirSync(directory, { withFileTypes: true }).flatMap(entry => entry.isDirectory()
     ? files(join(directory, entry.name), prefix + entry.name + '/')
