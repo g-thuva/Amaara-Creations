@@ -4,6 +4,9 @@ import { sharedSignInDestination } from './sharedSignInDestination.js';
 const site = 'https://store.example.test/Amaara-Creations';
 const base = '/Amaara-Creations/';
 describe('shared account entry from management', () => {
+  it('returns same-site staff deep links to the root sign-in in single-site mode', () => {
+    expect(sharedSignInDestination('https://trial.example.test/staff/admin/orders', '', '/staff/', true)).toBe('https://trial.example.test/login?returnTo=%2Fadmin%2Forders');
+  });
   it('preserves a permitted management deep link', () => {
     expect(sharedSignInDestination('https://management.example.test/Amaara-Creations/admin/orders?status=paid', site, base)).toBe(site + '/login?returnTo=%2Fadmin%2Forders%3Fstatus%3Dpaid');
   });

@@ -4,6 +4,9 @@ import { loginDestination } from './loginDestination.js';
 const options = { pageUrl: 'https://store.example.test/Amaara-Creations/login', managementLoginUrl: 'https://management.example.test/Amaara-Creations/login', development: false };
 
 describe('shared login destination', () => {
+  it('hands staff to the fixed same-origin path only in single-site mode', () => {
+    expect(loginDestination({ id: 'verified', roles: ['Admin'] }, '/admin/orders', { ...options, singleSite: true })).toEqual({ external: true, url: 'https://store.example.test/staff/login?returnTo=%2Fadmin%2Forders' });
+  });
   it('uses a safe customer return path', () => {
     const user = { id: 'verified', roles: ['Customer'] };
     expect(loginDestination(user, '/checkout?step=delivery')).toEqual({ external: false, url: '/checkout?step=delivery' });

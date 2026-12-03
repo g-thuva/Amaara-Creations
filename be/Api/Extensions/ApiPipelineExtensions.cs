@@ -51,6 +51,27 @@ public static class ApiPipelineExtensions
         app.UseMiddleware<ReleaseControlsMiddleware>();
         app.MapGet("/health", () => Results.Ok(new { status = "ok", environment = app.Environment.EnvironmentName, timestamp = DateTimeOffset.UtcNow }));
         app.MapControllers();
+        if (app.Configuration.GetValue<bool>("Hosting:SingleSite"))
+        {
+            // A separate opt-in deployment mode; API-only hosts keep their existing behavior.
+            app.MapFallback("/{**path}", async context =>
+            {
+                var path = context.Request.Path;
+                var reserved = new[] { "/api", "/uploads", "/health", "/assets", "/fonts", "/App_Data", "/staff/assets", "/staff/fonts" };
+                if (!(HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method)) ||
+                    reserved.Any(prefix => path.StartsWithSegments(prefix, StringComparison.OrdinalIgnoreCase)) ||
+                    Path.HasExtension(path.Value))
+                {
+                    context.Response.StatusCode = StatusCodes.Status404NotFound;
+                    return;
+                }
+                var file = Path.Combine(webRoot, path.StartsWithSegments("/staff") ? "staff/index.html" : "index.html");
+                if (!File.Exists(file)) { context.Response.StatusCode = 404; return; }
+                context.Response.ContentType = "text/html; charset=utf-8";
+                context.Response.Headers.CacheControl = "no-store";
+                await context.Response.SendFileAsync(file, context.RequestAborted);
+            });
+        }
         app.MapGet("/health/live", () => Results.Ok(new { status = "ok" }));
         app.MapGet("/health/ready", async (ApplicationDbContext db, be.Application.Abstractions.Storage.IMediaStorageService media, CancellationToken ct) =>
         {

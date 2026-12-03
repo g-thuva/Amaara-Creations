@@ -11,12 +11,13 @@ export function loginDestination(user, from, {
   pageUrl = globalThis.location?.href,
   basePath = import.meta.env.BASE_URL,
   managementReturn = globalThis.location ? new URLSearchParams(globalThis.location.search).get('returnTo') : null,
+  singleSite = import.meta.env.VITE_SINGLE_SITE === 'true',
 } = {}) {
   if (acceptsIdentity(user)) return { external: false, url: safeReturnDestination(from) };
   if (!acceptsIdentity(user, true)) return null;
   try {
     const current = new URL(pageUrl);
-    let configured = managementLoginUrl?.trim();
+    let configured = singleSite ? new URL('/staff/login', current.origin).href : managementLoginUrl?.trim();
     if (!configured && development && loopbackHosts.has(current.hostname)) {
       const local = new URL(basePath, current.origin);
       local.port = '5173';
@@ -26,7 +27,7 @@ export function loginDestination(user, from, {
     if (!configured || /[\\\s]/.test(configured)) return null;
     const target = new URL(configured);
     const localHttp = development && target.protocol === 'http:' && loopbackHosts.has(target.hostname);
-    if ((target.protocol !== 'https:' && !localHttp) || target.username || target.password || target.search || target.hash || target.origin === current.origin) return null;
+    if ((target.protocol !== 'https:' && !localHttp) || target.username || target.password || target.search || target.hash || (!singleSite && target.origin === current.origin)) return null;
     if (!development && loopbackHosts.has(target.hostname)) return null;
     const requested = safeReturnDestination(managementReturn || from, '', true);
     if (requested) target.searchParams.set('returnTo', requested);
