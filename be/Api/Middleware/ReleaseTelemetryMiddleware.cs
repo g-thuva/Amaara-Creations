@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Diagnostics.Metrics;
 
 namespace be.Api.Middleware;
-public sealed class ReleaseTelemetryMiddleware(RequestDelegate next, ILogger<ReleaseTelemetryMiddleware> logger)
+public sealed class ReleaseTelemetryMiddleware(RequestDelegate next, ILogger<ReleaseTelemetryMiddleware> logger, IConfiguration configuration)
 {
     public static readonly Meter Meter = new("Amaara.Api", "1.0");
     private static readonly Histogram<double> Duration = Meter.CreateHistogram<double>("amaara.http.duration", "ms");
@@ -15,6 +15,17 @@ public sealed class ReleaseTelemetryMiddleware(RequestDelegate next, ILogger<Rel
         context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
         if (!context.Request.Path.StartsWithSegments("/swagger"))
             context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'";
+        if (configuration.GetValue<bool>("Hosting:SingleSite"))
+        {
+            context.Response.OnStarting(() =>
+            {
+                if (context.Response.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true &&
+                    !context.Request.Path.StartsWithSegments("/api") &&
+                    !context.Request.Path.StartsWithSegments("/uploads"))
+                    context.Response.Headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data: blob:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+                return Task.CompletedTask;
+            });
+        }
         if (context.Request.Headers.ContainsKey("Authorization") || context.Request.Path.StartsWithSegments("/api/v1/admin") || context.Request.Path.StartsWithSegments("/api/v1/auth") || context.Request.Path.StartsWithSegments("/api/v1/custom-designs") || context.Request.Path.StartsWithSegments("/api/v1/orders") || context.Request.Path.StartsWithSegments("/api/v1/payments"))
             context.Response.Headers.CacheControl = "no-store";
         var started = Stopwatch.GetTimestamp();

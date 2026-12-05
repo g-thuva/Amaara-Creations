@@ -26,6 +26,13 @@ public sealed class SingleSiteHostingTests
             using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
             Assert.Contains("storefront-marker", await client.GetStringAsync("/products/123"));
             Assert.Contains("staff-marker", await client.GetStringAsync("/staff/admin/orders"));
+            foreach (var page in new[] { "/products/123", "/staff/admin/orders" })
+            {
+                var response = await client.GetAsync(page);
+                Assert.Contains("script-src 'self'", response.Headers.GetValues("Content-Security-Policy").Single());
+            }
+            var health = await client.GetAsync("/health/live");
+            Assert.Contains("default-src 'none'", health.Headers.GetValues("Content-Security-Policy").Single());
             foreach (var path in new[] { "/api/missing", "/api/v1/missing", "/uploads/missing.png", "/uploads/missing", "/assets/missing.js", "/staff/assets/missing", "/App_Data/keys", "/appsettings.json" })
             {
                 var response = await client.GetAsync(path);
@@ -38,3 +45,4 @@ public sealed class SingleSiteHostingTests
         finally { Directory.Delete(webRoot, recursive: true); }
     }
 }
+
