@@ -41,6 +41,8 @@ public static class ApiPipelineExtensions
         if (storage.Provider == "Local") Directory.CreateDirectory(Path.Combine(app.Environment.ContentRootPath, "App_Data", "private-media"));
         // Enable static file serving for uploaded images
         if (localReads) app.UseStaticFiles();
+        // Serve physical files before routing selects the SPA fallback endpoint.
+        app.UseRouting();
         // Enable CORS (must be before UseAuthentication and UseAuthorization)
         app.UseCors("AllowReactApp");
         app.UseMiddleware<AuthOriginMiddleware>();

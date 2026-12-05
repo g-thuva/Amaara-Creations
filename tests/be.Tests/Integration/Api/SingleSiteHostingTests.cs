@@ -13,6 +13,7 @@ public sealed class SingleSiteHostingTests
         Directory.CreateDirectory(Path.Combine(webRoot, "staff"));
         await File.WriteAllTextAsync(Path.Combine(webRoot, "index.html"), "storefront-marker");
         await File.WriteAllTextAsync(Path.Combine(webRoot, "staff", "index.html"), "staff-marker");
+        await File.WriteAllTextAsync(Path.Combine(webRoot, "favicon.svg"), "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>");
         try
         {
             await using var original = new CommerceApiFactory();
@@ -26,6 +27,9 @@ public sealed class SingleSiteHostingTests
             using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
             Assert.Contains("storefront-marker", await client.GetStringAsync("/products/123"));
             Assert.Contains("staff-marker", await client.GetStringAsync("/staff/admin/orders"));
+            var icon = await client.GetAsync("/favicon.svg");
+            Assert.Equal(HttpStatusCode.OK, icon.StatusCode);
+            Assert.Equal("image/svg+xml", icon.Content.Headers.ContentType?.MediaType);
             foreach (var page in new[] { "/products/123", "/staff/admin/orders" })
             {
                 var response = await client.GetAsync(page);
