@@ -57,7 +57,20 @@ public class BuilderConfigurationService
             return latest.ToDto(true);
 
         var draft = latest == null
-            ? new CustomBuilderConfigurationVersion { VersionNumber = 1, Currency = _checkoutOptions.Value.Currency }
+            ? new CustomBuilderConfigurationVersion
+            {
+                VersionNumber = 1,
+                Currency = _checkoutOptions.Value.Currency,
+                MinimumWidth = 1m,
+                MaximumWidth = 1m,
+                WidthStep = 1m,
+                MinimumHeight = 1m,
+                MaximumHeight = 1m,
+                HeightStep = 1m,
+                MinimumQuantity = 1,
+                MaximumQuantity = 1,
+                QuantityStep = 1
+            }
             : Clone(latest, latest.VersionNumber + 1);
 
         _context.CustomBuilderConfigurationVersions.Add(draft);
