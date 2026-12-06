@@ -6,6 +6,8 @@ using be.Application.Abstractions.Persistence;
 using be.Application.Abstractions.Identity;
 using be.Application.Common;
 using be.Domain.Common;
+using be.Application.Features.Checkout;
+using Microsoft.Extensions.Options;
 
 namespace be.Application.Features.CustomDesigns;
 public class BuilderConfigurationService
@@ -13,12 +15,14 @@ public class BuilderConfigurationService
     private readonly IApplicationDbContext _context;
     private readonly CustomStickerPricingService _pricing;
     private readonly IAuditService _audit;
-    public BuilderConfigurationService(IApplicationDbContext context, CustomStickerPricingService pricing, IAuditService audit, IRequestActor actor)
+    private readonly IOptions<CheckoutOptions> _checkoutOptions;
+    public BuilderConfigurationService(IApplicationDbContext context, CustomStickerPricingService pricing, IAuditService audit, IRequestActor actor, IOptions<CheckoutOptions> checkoutOptions)
     {
         _context = context;
         _pricing = pricing;
         _audit = audit;
         _actor = actor;
+        _checkoutOptions = checkoutOptions;
     }
 
     public async Task<object?> Get(CancellationToken cancellationToken)
@@ -33,6 +37,45 @@ public class BuilderConfigurationService
             published = versions.FirstOrDefault(version => version.Status == BuilderVersionStatus.Published)?.ToDto(true),
             versions = versions.Select(version => version.ToDto(true))
         };
+    }
+
+    public async Task<CustomBuilderConfigurationDto> CreateDraft(CancellationToken cancellationToken)
+    {
+        var drafts = _context.CustomBuilderConfigurationVersions.AsNoTracking()
+            .Include(version => version.Options)
+            .Where(version => version.Status == BuilderVersionStatus.Draft)
+            .OrderByDescending(version => version.VersionNumber);
+        var existing = await drafts.FirstOrDefaultAsync(cancellationToken);
+        if (existing != null)
+            return existing.ToDto(true);
+
+        var latest = await _context.CustomBuilderConfigurationVersions.AsNoTracking()
+            .Include(version => version.Options)
+            .OrderByDescending(version => version.VersionNumber)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (latest?.Status == BuilderVersionStatus.Draft)
+            return latest.ToDto(true);
+
+        var draft = latest == null
+            ? new CustomBuilderConfigurationVersion { VersionNumber = 1, Currency = _checkoutOptions.Value.Currency }
+            : Clone(latest, latest.VersionNumber + 1);
+
+        _context.CustomBuilderConfigurationVersions.Add(draft);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // The unique version number prevents concurrent requests from creating duplicate drafts.
+            existing = await drafts.FirstOrDefaultAsync(cancellationToken);
+            if (existing == null)
+                throw;
+            return existing.ToDto(true);
+        }
+
+        await _audit.RecordAsync("CustomBuilderDraftCreated", nameof(CustomBuilderConfigurationVersion), draft.Id.ToString(), null, new { draft.VersionNumber }, _actor.Audit, cancellationToken);
+        return draft.ToDto(true);
     }
 
     public async Task<CustomBuilderConfigurationDto> UpdateDraft(int id, UpdateBuilderConfigurationRequest request, CancellationToken cancellationToken)
@@ -98,6 +141,8 @@ public class BuilderConfigurationService
             throw new CommerceException("CUSTOM_DESIGNS_NOT_FOUND", "Resource not found.", 404);
         if (draft.Status != BuilderVersionStatus.Draft)
             throw new CommerceException("CUSTOM_DESIGNS_CONFLICT", "Only a draft can be published", 409);
+        if (draft.Currency != _checkoutOptions.Value.Currency)
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["configuration"] = [$"Use the checkout currency ({_checkoutOptions.Value.Currency}) before publishing."] });
         var errors = _pricing.ValidateConfiguration(draft).Concat(ValidateOptions(draft.Options)).ToArray();
         if (errors.Length > 0)
             throw new RequestValidationException(new Dictionary<string, string[]> { ["configuration"] = errors });

@@ -7,6 +7,17 @@ import { ConfirmAction } from '@/features/admin/shared/components/ConfirmAction.
 export default function BuilderConfigurationPage() {
   const config = useBuilderConfiguration();
   const { draft, data, error, notice, pending, test, save, publish } = config;
+  if (data && !draft)
+    return (
+      <div className="admin-page admin-builder-editor">
+        <h1>Custom builder</h1>
+        <p>Create a draft to configure sticker sizes, options, and pricing.</p>
+        {error && <p role="alert">{error}</p>}
+        <button className="btn btn-primary" disabled={pending} onClick={config.createDraft}>
+          {pending ? "Creating draft…" : "Create draft"}
+        </button>
+      </div>
+    );
   if (!draft)
     return (
       <div className="admin-page admin-builder-editor">
@@ -43,7 +54,7 @@ export default function BuilderConfigurationPage() {
             </button>
             <ConfirmAction onConfirm={publish} pending={pending} title="Publish builder configuration" detail="Publish the current builder configuration? Customer quotes will use the published version." destructive={false}><button
               className="btn btn-success"
-              disabled={pending}
+              disabled={pending || config.dirty}
             >
               Publish
             </button></ConfirmAction>

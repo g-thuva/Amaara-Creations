@@ -67,6 +67,18 @@ export function useBuilderConfiguration() {
       setPending(false);
     }
   };
+  const createDraft = async () => {
+    setPending(true);
+    setError("");
+    try {
+      await builderConfigurationApi.createDraft();
+      await load();
+    } catch (requestError) {
+      setError(customerError(requestError));
+    } finally {
+      setPending(false);
+    }
+  };
   const publish = async () => {
     setPending(true);
     setError("");
@@ -138,6 +150,7 @@ export function useBuilderConfiguration() {
     testQuote,
     change,
     changeOption,
+    createDraft,
     save,
     publish,
     test,

@@ -15,6 +15,12 @@ public class AdminCustomBuilderController(BuilderConfigurationService service) :
         return Ok(await service.Get(cancellationToken));
     }
 
+    [HttpPost("draft")]
+    public async Task<ActionResult<CustomBuilderConfigurationDto>> CreateDraft(CancellationToken cancellationToken)
+    {
+        return Ok(await service.CreateDraft(cancellationToken));
+    }
+
     [HttpPut("draft/{id:int}")]
     public async Task<ActionResult<CustomBuilderConfigurationDto>> UpdateDraft(int id, [FromBody] UpdateBuilderConfigurationRequest request, CancellationToken cancellationToken)
     {
